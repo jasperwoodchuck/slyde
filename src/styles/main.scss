@@ -1,0 +1,10 @@
+.line-width-slider {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    input[type="range"] {
+        width: 100px;
+        height: 4px;
+    }
+}
