@@ -1,15 +1,14 @@
 import { MarkdownView, Plugin } from "obsidian";
 
-interface WidthSettings {
-    lineWidth: number;
-}
+import {
+    EDITOR_SCROLLER_SELECTOR,
+    FULL_WIDTH_LABEL,
+    FULL_WIDTH_VALUE,
+    LINE_WIDTH_CSS_VAR,
+    STATUS_BAR_CLASS,
+} from "./constants";
 
-const DEFAULT_SETTINGS: WidthSettings = {
-    lineWidth: 700,
-};
-
-const MIN_WIDTH = 400;
-const STEP = 10;
+import { DEFAULT_SETTINGS, LineWidthSettingTab, type WidthSettings } from "./settings";
 
 export default class LineWidthSlider extends Plugin {
     override settings: WidthSettings = { ...DEFAULT_SETTINGS };
@@ -18,83 +17,121 @@ export default class LineWidthSlider extends Plugin {
     private label!: HTMLSpanElement;
     private lastMax: number | null = null;
 
-    override async onload() {
+    override async onload(): Promise<void> {
         this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
 
+        this.addSettingTab(new LineWidthSettingTab(this.app, this));
+
         const item = this.addStatusBarItem();
-        item.addClass("line-width-slider");
+        item.addClass(STATUS_BAR_CLASS);
 
         this.label = item.createSpan();
+
         this.slider = item.createEl("input", {
             type: "range",
-            attr: { min: String(MIN_WIDTH), step: String(STEP) },
+            attr: {
+                min: String(this.settings.minWidth),
+                step: String(this.settings.step),
+            },
         });
 
         this.slider.addEventListener("input", () => {
             this.settings.lineWidth = Number(this.slider.value);
             this.refresh();
         });
-        this.slider.addEventListener("change", () => void this.saveData(this.settings));
+
+        this.slider.addEventListener("change", () => {
+            void this.saveSettings();
+        });
 
         this.slider.addEventListener("dblclick", () => {
-            this.settings.lineWidth = DEFAULT_SETTINGS.lineWidth;
+            this.settings.lineWidth = this.settings.defaultWidth;
             this.refresh();
-            void this.saveData(this.settings);
+            void this.saveSettings();
         });
 
         const update = () => this.refresh();
+
         this.refresh();
+
         this.app.workspace.onLayoutReady(update);
+
         this.registerEvent(this.app.workspace.on("active-leaf-change", update));
+
         this.registerEvent(this.app.workspace.on("layout-change", update));
+
         this.registerEvent(this.app.workspace.on("resize", update));
+
         this.registerEvent(this.app.workspace.on("window-open", update));
     }
 
-    override onunload() {
-        this.forEachBody((body) => body.style.removeProperty("--file-line-width"));
+    override onunload(): void {
+        this.forEachBody((body) => {
+            body.style.removeProperty(LINE_WIDTH_CSS_VAR);
+        });
+    }
+
+    async saveSettings(): Promise<void> {
+        await this.saveData(this.settings);
     }
 
     private getMaxWidth(): number {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 
-        const el = view?.contentEl.find(".cm-scroller") ?? view?.contentEl ?? null;
+        const el = view?.contentEl.find(EDITOR_SCROLLER_SELECTOR) ?? view?.contentEl ?? null;
 
         if (el) {
-            const style = activeWindow.getComputedStyle(el);
-            const padding =
-                (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+            const style = el.ownerDocument.defaultView?.getComputedStyle(el);
 
-            this.lastMax = Math.floor(el.clientWidth - padding);
+            const padding =
+                (parseFloat(style?.paddingLeft ?? "0") || 0) +
+                (parseFloat(style?.paddingRight ?? "0") || 0);
+
+            this.lastMax = Math.max(this.settings.minWidth, Math.floor(el.clientWidth - padding));
         }
 
-        return this.lastMax ?? activeWindow.innerWidth;
+        return Math.max(
+            this.settings.minWidth,
+            this.lastMax ?? this.app.workspace.containerEl.clientWidth,
+        );
     }
 
-    private refresh() {
+    refresh(): void {
+        if (!this.slider || !this.label) {
+            return;
+        }
+
         const max = this.getMaxWidth();
+        const min = Math.min(this.settings.minWidth, max);
 
-        this.slider.min = String(Math.min(MIN_WIDTH, max));
+        this.slider.min = String(min);
         this.slider.max = String(max);
+        this.slider.step = String(this.settings.step);
 
-        const shown = Math.min(this.settings.lineWidth, max);
+        const shown = Math.min(Math.max(this.settings.lineWidth, min), max);
+
         this.slider.value = String(shown);
 
         const atMax = shown >= max;
-        this.label.setText(atMax ? "Full" : `${shown}px`);
 
-        this.applyWidth(atMax ? "100%" : `${shown}px`);
+        this.label.setText(atMax ? FULL_WIDTH_LABEL : `${shown}px`);
+
+        this.applyWidth(atMax ? FULL_WIDTH_VALUE : `${shown}px`);
     }
 
-    private applyWidth(value: string) {
-        this.forEachBody((body) => body.style.setProperty("--file-line-width", value));
+    private applyWidth(value: string): void {
+        this.forEachBody((body) => {
+            body.style.setProperty(LINE_WIDTH_CSS_VAR, value);
+        });
     }
 
-    private forEachBody(fn: (body: HTMLElement) => void) {
-        const bodies = new Set<HTMLElement>([activeDocument.body]);
+    private forEachBody(fn: (body: HTMLElement) => void): void {
+        const bodies = new Set<HTMLElement>([this.app.workspace.containerEl.ownerDocument.body]);
+
         this.app.workspace.iterateAllLeaves((leaf) => {
             bodies.add(leaf.view.containerEl.doc.body);
         });
+
         bodies.forEach(fn);
     }
 }
