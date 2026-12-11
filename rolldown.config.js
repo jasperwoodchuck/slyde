@@ -1,4 +1,3 @@
-import { builtinModules } from "node:module";
 import { defineConfig } from "rolldown";
 
 const prod = process.argv.includes("production");
@@ -27,8 +26,6 @@ export default defineConfig({
         "@lezer/common",
         "@lezer/highlight",
         "@lezer/lr",
-
-        ...builtinModules,
     ],
 
     output: {
