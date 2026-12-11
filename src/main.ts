@@ -18,7 +18,30 @@ export default class LineWidthSlider extends Plugin {
     private lastMax: number | null = null;
 
     override async onload(): Promise<void> {
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+        const data: unknown = await this.loadData();
+
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+            const saved = data as Record<string, unknown>;
+
+            this.settings = {
+                lineWidth:
+                    typeof saved.lineWidth === "number"
+                        ? saved.lineWidth
+                        : DEFAULT_SETTINGS.lineWidth,
+
+                defaultWidth:
+                    typeof saved.defaultWidth === "number"
+                        ? saved.defaultWidth
+                        : DEFAULT_SETTINGS.defaultWidth,
+
+                minWidth:
+                    typeof saved.minWidth === "number" ? saved.minWidth : DEFAULT_SETTINGS.minWidth,
+
+                step: typeof saved.step === "number" ? saved.step : DEFAULT_SETTINGS.step,
+            };
+        } else {
+            this.settings = { ...DEFAULT_SETTINGS };
+        }
 
         this.addSettingTab(new LineWidthSettingTab(this.app, this));
 
