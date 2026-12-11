@@ -52,22 +52,13 @@ jobs:
                       main.js
                       styles.css
 
-            - name: Create plugin bundle
-              run: |
-                  ID=$(jq -r .id manifest.json)
-                  mkdir "$ID"
-                  cp main.js styles.css manifest.json "$ID/"
-                  zip -r "$ID-${{ github.ref_name }}.zip" "$ID"
-
             - name: Create release
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  ID=$(jq -r .id manifest.json)
                   gh release create "${{ github.ref_name }}" \
                     main.js \
                     styles.css \
                     manifest.json \
-                    "$ID-${{ github.ref_name }}.zip" \
                     --generate-notes \
                     --title "${{ github.ref_name }}"
