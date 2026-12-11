@@ -3,7 +3,7 @@ name: Release
 on:
     push:
         tags:
-            - "*.*.*"
+            - "[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
     contents: write
@@ -16,6 +16,9 @@ jobs:
         steps:
             - name: Checkout
               uses: actions/checkout@v4
+
+            - name: Verify tag matches manifest version
+              run: test "$(jq -r .version manifest.json)" = "${{ github.ref_name }}"
 
             - name: Setup Bun
               uses: oven-sh/setup-bun@v2
@@ -39,19 +42,20 @@ jobs:
 
             - name: Create plugin bundle
               run: |
-                  zip obsidian-plugin.zip \
-                    main.js \
-                    styles.css \
-                    manifest.json
+                  ID=$(jq -r .id manifest.json)
+                  mkdir "$ID"
+                  cp main.js styles.css manifest.json "$ID/"
+                  zip -r "$ID-${{ github.ref_name }}.zip" "$ID"
 
             - name: Create release
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
+                  ID=$(jq -r .id manifest.json)
                   gh release create "${{ github.ref_name }}" \
                     main.js \
                     styles.css \
                     manifest.json \
-                    obsidian-plugin.zip \
+                    "$ID-${{ github.ref_name }}.zip" \
                     --generate-notes \
                     --title "${{ github.ref_name }}"
