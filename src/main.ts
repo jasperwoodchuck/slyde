@@ -101,9 +101,18 @@ export default class LineWidthSlider extends Plugin {
     private getMaxWidth(): number {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 
-        const el = view?.contentEl.find(EDITOR_SCROLLER_SELECTOR) ?? view?.contentEl ?? null;
+        let el: HTMLElement | null = null;
 
-        if (el) {
+        if (view) {
+            el =
+                view.getMode() === "preview"
+                    ? view.contentEl.find(".markdown-preview-view")
+                    : view.contentEl.find(EDITOR_SCROLLER_SELECTOR);
+
+            el ??= view.contentEl;
+        }
+
+        if (el && el.clientWidth > 0) {
             const style = el.ownerDocument.defaultView?.getComputedStyle(el);
 
             const padding =
