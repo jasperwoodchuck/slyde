@@ -80,11 +80,9 @@ export default class LineWidthSlider extends Plugin {
         this.app.workspace.onLayoutReady(update);
 
         this.registerEvent(this.app.workspace.on("active-leaf-change", update));
-
+        this.registerEvent(this.app.workspace.on("file-open", update));
         this.registerEvent(this.app.workspace.on("layout-change", update));
-
         this.registerEvent(this.app.workspace.on("resize", update));
-
         this.registerEvent(this.app.workspace.on("window-open", update));
     }
 
