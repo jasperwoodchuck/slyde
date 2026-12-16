@@ -53,6 +53,21 @@ export default class LineWidthSlider extends Plugin {
         this.statusBarItem = item;
         this.label = item.createSpan();
 
+        this.label.addClass("clickable");
+        this.label.addClass("line-width-label");
+
+        setTooltip(this.label, "Click to reset to default width", {
+            placement: "top",
+        });
+
+        this.label.addEventListener("click", () => {
+            if (!this.isReadableLineLengthEnabled()) return;
+
+            this.settings.lineWidth = this.settings.defaultWidth;
+            this.refresh();
+            void this.saveSettings();
+        });
+
         this.slider = item.createEl("input", {
             type: "range",
             attr: {
@@ -69,14 +84,6 @@ export default class LineWidthSlider extends Plugin {
         });
 
         this.slider.addEventListener("change", () => {
-            void this.saveSettings();
-        });
-
-        this.slider.addEventListener("dblclick", () => {
-            if (!this.isReadableLineLengthEnabled()) return;
-
-            this.settings.lineWidth = this.settings.defaultWidth;
-            this.refresh();
             void this.saveSettings();
         });
 
@@ -159,17 +166,11 @@ export default class LineWidthSlider extends Plugin {
         this.lastReadableLineLength = enabled;
         this.slider.disabled = !enabled;
 
-        if (enabled) {
-            setTooltip(this.statusBarItem, "");
-        } else {
-            setTooltip(
-                this.statusBarItem,
-                "Enable Readable line length in Editor settings to adjust width.",
-                {
-                    placement: "top",
-                },
-            );
-        }
+        setTooltip(
+            this.statusBarItem,
+            enabled ? "" : "Enable Readable line length in Editor settings to adjust width.",
+            { placement: "top" },
+        );
 
         const max = this.getMaxWidth();
         const min = Math.min(this.settings.minWidth, max);
@@ -185,6 +186,8 @@ export default class LineWidthSlider extends Plugin {
         const atMax = shown >= max;
 
         this.label.setText(atMax ? FULL_WIDTH_LABEL : `${shown}px`);
+
+        this.label.toggleClass("is-disabled", !enabled);
 
         this.applyWidth(atMax ? FULL_WIDTH_VALUE : `${shown}px`);
     }

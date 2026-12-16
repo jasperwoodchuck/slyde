@@ -7,4 +7,11 @@
         width: 100px;
         height: 4px;
     }
+
+    .line-width-label {
+        &:hover {
+            text-decoration: underline;
+            cursor: pointer;
+        }
+    }
 }
