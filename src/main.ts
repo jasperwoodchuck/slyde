@@ -1,4 +1,4 @@
-import { MarkdownView, Plugin } from "obsidian";
+import { MarkdownView, Plugin, setTooltip } from "obsidian";
 
 import {
     EDITOR_SCROLLER_SELECTOR,
@@ -15,7 +15,9 @@ export default class LineWidthSlider extends Plugin {
 
     private slider!: HTMLInputElement;
     private label!: HTMLSpanElement;
+    private statusBarItem!: HTMLElement;
     private lastMax: number | null = null;
+    private lastReadableLineLength: boolean | null = null;
 
     override async onload(): Promise<void> {
         const data: unknown = await this.loadData();
@@ -48,6 +50,7 @@ export default class LineWidthSlider extends Plugin {
         const item = this.addStatusBarItem();
         item.addClass(STATUS_BAR_CLASS);
 
+        this.statusBarItem = item;
         this.label = item.createSpan();
 
         this.slider = item.createEl("input", {
@@ -59,6 +62,8 @@ export default class LineWidthSlider extends Plugin {
         });
 
         this.slider.addEventListener("input", () => {
+            if (!this.isReadableLineLengthEnabled()) return;
+
             this.settings.lineWidth = Number(this.slider.value);
             this.refresh();
         });
@@ -68,6 +73,8 @@ export default class LineWidthSlider extends Plugin {
         });
 
         this.slider.addEventListener("dblclick", () => {
+            if (!this.isReadableLineLengthEnabled()) return;
+
             this.settings.lineWidth = this.settings.defaultWidth;
             this.refresh();
             void this.saveSettings();
@@ -84,6 +91,16 @@ export default class LineWidthSlider extends Plugin {
         this.registerEvent(this.app.workspace.on("layout-change", update));
         this.registerEvent(this.app.workspace.on("resize", update));
         this.registerEvent(this.app.workspace.on("window-open", update));
+
+        this.registerInterval(
+            window.setInterval(() => {
+                const enabled = this.isReadableLineLengthEnabled();
+
+                if (enabled !== this.lastReadableLineLength) {
+                    this.refresh();
+                }
+            }, 250),
+        );
     }
 
     override onunload(): void {
@@ -94,6 +111,14 @@ export default class LineWidthSlider extends Plugin {
 
     async saveSettings(): Promise<void> {
         await this.saveData(this.settings);
+    }
+
+    private isReadableLineLengthEnabled(): boolean {
+        const vault = this.app.vault as typeof this.app.vault & {
+            getConfig: (key: string) => unknown;
+        };
+
+        return vault.getConfig("readableLineLength") === true;
     }
 
     private getMaxWidth(): number {
@@ -127,8 +152,23 @@ export default class LineWidthSlider extends Plugin {
     }
 
     refresh(): void {
-        if (!this.slider || !this.label) {
-            return;
+        if (!this.slider || !this.label) return;
+
+        const enabled = this.isReadableLineLengthEnabled();
+
+        this.lastReadableLineLength = enabled;
+        this.slider.disabled = !enabled;
+
+        if (enabled) {
+            setTooltip(this.statusBarItem, "");
+        } else {
+            setTooltip(
+                this.statusBarItem,
+                "Enable Readable line length in Editor settings to adjust width.",
+                {
+                    placement: "top",
+                },
+            );
         }
 
         const max = this.getMaxWidth();
