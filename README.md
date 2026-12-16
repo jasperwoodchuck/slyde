@@ -33,8 +33,10 @@
 ## Usage
 
 1. Open a Markdown note in editing or reading mode.
-2. Drag the slider in the status bar to pick a width. The label shows pixels, or `Full width` at the maximum.
-3. Double-click the slider to restore the default width.
+2. Drag the slider in the status bar to adjust the line width. The label displays the current width in pixels, or `Full width` when set to the maximum.
+3. Click the width label to reset it to the default width.
+
+**Note:** Readable line length must be enabled in Editor settings for the slider to work.
 
 ## Settings
 
